@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ls-colornet"
+version = "0.1.0"
+description = "IMX135 illuminant estimation with calibrated lens shading"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "torch>=2.1", "torchvision>=0.16", "scipy>=1.10", "opencv-python-headless>=4.8", "timm>=1.0.24,<1.1"]
+
+[project.optional-dependencies]
+metamers = ["colour-science>=0.4.4"]
+
+[tool.setuptools.packages.find]
+include = ["ls_colornet*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

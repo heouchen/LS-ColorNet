@@ -1,0 +1,12 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+artifacts/dataset.npz
+artifacts/aligned.npz
+artifacts/scene/
+artifacts/aux/
+artifacts/holdout_rgb/
+artifacts/equalized_id/
+artifacts/joint/
+legacy/
