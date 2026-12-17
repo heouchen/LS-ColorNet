@@ -24,8 +24,8 @@ def main():
     p_pred.add_argument(
         "--model-dir",
         type=Path,
-        default=Path("models/ls_virtual"),
-        help="model directory containing mixed_ls.pt, compact.ts, or lscolornet.pt",
+        default=Path("models/pico_ls"),
+        help="model directory containing pico_ls.ts, mixed_ls.pt, compact.ts, or lscolornet.pt",
     )
     p_pred.add_argument(
         "--device",
@@ -48,7 +48,11 @@ def main():
     device = ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
     torch.set_num_threads(2)
 
-    if (model_dir / "mixed_ls.pt").is_file():
+    if (model_dir / "pico_ls.ts").is_file():
+        from .pico import load_pico_model
+
+        print(json.dumps(load_pico_model(model_dir, device).predict_raw(args.raw)))
+    elif (model_dir / "mixed_ls.pt").is_file():
         from .mixed import predict_mixed_raw
 
         print(json.dumps(predict_mixed_raw(model_dir, args.raw, device)))

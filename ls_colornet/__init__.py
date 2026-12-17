@@ -8,6 +8,7 @@ from .mixed import (
     predict_mixed_raw,
     torch_chroma_hist,
 )
+from .pico import PicoLSNet, PicoLSRunner, load_pico_model
 from .virtual import (
     OpticalBankModel,
     camera_locus_maps,
@@ -20,9 +21,12 @@ __all__ = [
     "LSColorNetRunner",
     "MixedLSNet",
     "OpticalBankModel",
+    "PicoLSNet",
+    "PicoLSRunner",
     "camera_locus_maps",
     "imx135_locus_wps",
     "load_ls_model",
+    "load_pico_model",
     "predict_mixed_raw",
     "sensor_transfer_matrices",
     "torch_chroma_hist",

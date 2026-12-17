@@ -23,6 +23,7 @@ from ls_colornet.eval_utils import (
 )
 from ls_colornet.joint import JointLS, apply_optics, ls_hist, shared_rgb
 from ls_colornet.mixed import MixedLSNet, torch_chroma_hist
+from ls_colornet.pico import load_pico_model
 from ls_colornet.raw import RAW, read_raw
 from ls_colornet.scene import scene_grid
 from ls_colornet.spectral import angle, rgb as logrb_to_rgb
@@ -220,6 +221,20 @@ def eval_mixed_ls(model_dir: Path, rgbs, masks, aligned_list, support_list, bank
     return np.asarray(rgb_preds), np.asarray(full_preds)
 
 
+@torch.inference_mode()
+def eval_pico_ls(entries) -> tuple[np.ndarray, np.ndarray] | None:
+    ts_path = MODELS_ROOT / "pico_ls/pico_ls.ts"
+    if not ts_path.exists():
+        return None
+    runner = load_pico_model(MODELS_ROOT / "pico_ls", device="cuda")
+    rgb_preds, full_preds = [], []
+    for e in entries:
+        res = runner.predict_raw(RAW / e["path"])
+        rgb_preds.append(res["rgb_only"])
+        full_preds.append(res["rgb"])
+    return np.asarray(rgb_preds), np.asarray(full_preds)
+
+
 def main():
     torch.set_num_threads(2)
     torch.set_float32_matmul_precision("high")
@@ -258,6 +273,10 @@ def main():
     if (mix_res := eval_mixed_ls(MODELS_ROOT / "ls_mixed", rgbs, masks, aligned_list, support_list, bank)) is not None:
         preds["LS-Mixed (RGB-only)"] = mix_res[0]
         preds["LS-Mixed (Full)"] = mix_res[1]
+
+    if (pico_res := eval_pico_ls(entries)) is not None:
+        preds["Pico-LS (RGB-only)"] = pico_res[0]
+        preds["Pico-LS (Full)"] = pico_res[1]
 
     errors = {k: angle(v, truth) for k, v in preds.items()}
     roles = np.array([e["role"] for e in entries])

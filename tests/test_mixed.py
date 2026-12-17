@@ -111,3 +111,24 @@ def test_eval_utils_and_model_loaders():
     if Path("models/compact_fast/compact.ts").is_file():
         compact = CompactModel("models/compact_fast", device="cpu")
         assert len(compact.names) == 10
+
+
+def test_pico_ls_core_and_torchscript():
+    from ls_colornet import PicoLSNet, load_pico_model
+
+    net = PicoLSNet().eval()
+    n_params = sum(p.numel() for p in net.parameters())
+    assert 20_000 < n_params < 35_000
+
+    img = torch.rand(2, 3, 72, 96)
+    msk = torch.ones(2, 1, 72, 96)
+    loc = torch.rand(2, 1, 32, 32)
+    rgb_uv, c_uv, s_uv, sp, aux = net.forward_rgb(img, msk, loc)
+    assert rgb_uv.shape == (2, 2) and c_uv.shape == (2, 2) and s_uv.shape == (2, 2)
+    fused = net.fuse_optics(rgb_uv, torch.randn(2, 9) * 0.2, aux)
+    delta = (fused - rgb_uv).norm(dim=1)
+    assert (delta <= net.optical_fuse.max_update + 1e-5).all()
+
+    if Path("models/pico_ls/pico_ls.ts").is_file():
+        runner = load_pico_model("models/pico_ls", device="cpu")
+        assert runner.graph is not None

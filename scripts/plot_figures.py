@@ -27,7 +27,8 @@ def make_benchmark_figure():
         ("HybridCC (4-Dataset)", "HybridCC (ECCV'26)", "#64b5f6"),
         ("C5 (Pretrained)", "C5 (ICCV'21)", "#78909c"),
         ("CCMNet (4-Dataset)", "CCMNet (ICCV'25)", "#1e88e5"),
-        ("LS-Virtual (Full)", "LS-ColorNet (Ours)", "#00897b"),
+        ("LS-Virtual (Full)", "LS-ColorNet (1.07M)", "#26a69a"),
+        ("Pico-LS (Full)", "Pico-LS (Ours, 27.7K)", "#00796b"),
     ]
     splits = [
         ("field", "Real Field (144 RAWs)"),
@@ -66,7 +67,7 @@ def make_benchmark_figure():
     axes[0].set_yticks(y)
     axes[0].set_yticklabels([m[1] for m in models], fontsize=10.2)
     for tick_label, m in zip(axes[0].get_yticklabels(), models, strict=True):
-        if "Ours" in m[1]:
+        if "Pico-LS" in m[1] or "LS-ColorNet" in m[1]:
             tick_label.set_fontweight("bold")
             tick_label.set_color("#004d40")
     axes[0].invert_yaxis()
