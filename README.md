@@ -3,13 +3,13 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/PyTorch-2.1%2B-ee4c2c" alt="PyTorch 2.1+">
-  <img src="https://img.shields.io/badge/Pico--LS%20Params-27.7K%20(108%20KiB%20FP32)-brightgreen" alt="27.7K Params">
-  <img src="https://img.shields.io/badge/FLOPs-10.27M%20(5.14M%20MACs)-blueviolet" alt="10.27M FLOPs">
-  <img src="https://img.shields.io/badge/8MP%20RAW%20Speed-2.42%20ms%20GPU%20%7C%2018.7%20ms%20CPU-orange" alt="2.42ms GPU">
-  <img src="https://img.shields.io/badge/Real%20IMX135%20Field-1.495%C2%B0%20(Zero%20IMX135%20Real%20Train)-teal" alt="1.495 deg Field">
+  <img src="https://img.shields.io/badge/Pico--LS%20Params-31.9K%20(125%20KiB%20FP32)-brightgreen" alt="31.9K Params">
+  <img src="https://img.shields.io/badge/FLOPs-10.66M%20(5.33M%20MACs)-blueviolet" alt="10.66M FLOPs">
+  <img src="https://img.shields.io/badge/8MP%20RAW%20Speed-1.88%20ms%20GPU%20(532%20FPS)%20%7C%2019.7%20ms%20CPU-orange" alt="1.88ms GPU">
+  <img src="https://img.shields.io/badge/All%20204%20Real%20IMX135-1.676%C2%B0%20(1.521%C2%B0%20Field)-teal" alt="1.676 deg All 204">
 </p>
 
-**LS-ColorNet** is an ultra-fast, physics-grounded **single-frame illuminant estimation (color constancy)** framework for uncorrected Bayer RAW images (evaluated on **Sony IMX135**). Inspired by **PicoCC**'s ultra-lightweight depthwise-separable architecture and powered by **DNG dual-matrix virtual sensor projection**, **Mired-balanced physical relighting**, **single-pass integer Bayer pooling**, and **dual-green (`Gr/Gb`) lens-shading optical fusion**, our flagship **`Pico-LS`** uses only **27,739 learned parameters** (`108 KiB` FP32 · `0.77 MiB` self-contained TorchScript including the 10-lamp flat-field bank) and **10.27M FLOPs** (`5.14M` MACs) — running an 8MP Bayer RAW in **2.42 ms** (**413 FPS**) on RTX 4070 SUPER and **18.7 ms** on 2-core CPU while achieving **1.495°** on **144 real Sony IMX135 field RAWs** with **zero real IMX135 training images**.
+**LS-ColorNet** is an ultra-fast, physics-grounded **single-frame illuminant estimation (color constancy)** framework for uncorrected Bayer RAW images (evaluated on **Sony IMX135**). Inspired by **PicoCC**'s ultra-lightweight depthwise-separable + `CrossPatchAttention` architecture and powered by **DNG dual-matrix virtual sensor projection**, **Mired-balanced physical relighting**, **single-pass integer Bayer pooling**, and **dual-green (`Gr/Gb`) lens-shading optical fusion**, our flagship **`Pico-LS v2`** uses only **31,931 learned parameters** (`124.7 KiB` FP32 · **`0.68 MiB`** frozen single-file TorchScript including the 10-lamp flat-field bank) and **10.66M FLOPs** (`5.33M` MACs) — running an 8MP Bayer RAW in **1.88 ms** (**532 FPS**) on RTX 4070 SUPER (`3.81 ms` full 16 MiB disk→RGB) and **19.7 ms** on 2-core CPU while achieving **1.521°** on **144 real Field RAWs**, **1.453°** on **29 Dominant-Color RAWs**, and **1.676°** across **all 204 real IMX135 RAWs** with **zero real IMX135 training images**.
 
 <p align="center">
   <img src="assets/figures/fig2_benchmark_comparison.png" alt="Real Sony IMX135 Native RAW Benchmark Comparison" width="100%">
@@ -52,17 +52,17 @@ All models are evaluated on the **exact same held-out real Sony IMX135 native RA
 
 ### 1. Main Comparison vs. Open-Source Illuminant Estimation Models
 
-| Method | Params | FLOPs | Field (144) ↓ | Dominant (29) ↓ | All Real (204) ↓ | Field Δ vs. Pico-LS [95% CI] |
+| Method | Params | FLOPs | Field (144) ↓ | Dominant (29) ↓ | All Real (204) ↓ | Field Δ vs. Pico-LS v2 [95% CI] |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Gray-World | — | — | 3.530° | 3.356° | 3.805° | −2.036° [−2.338°, −1.714°] |
-| Shades-of-Gray (*p*=6) | — | — | 3.152° | 2.743° | 3.517° | −1.658° [−2.239°, −1.158°] |
-| HybridCC (*ECCV 2026*) | 0.99M | 230M | 3.200° | 2.574° | 3.047° | −1.705° [−2.010°, −1.411°] |
-| C5 (*ICCV 2021*, Pretrained) | 0.41M | — | 2.340° | 2.151° | 3.196° | −0.846° [−1.247°, −0.407°] |
-| CCMNet (*ICCV 2025*) | 0.98M | 551M | 1.967° | 1.904° | 2.532° | −0.472° [−0.750°, −0.206°] |
-| **LS-ColorNet Teacher (`ls_virtual`)** | 1.07M | ~250M | 1.553° | **1.350°** | **1.824°** | +0.058° |
-| **`Pico-LS` (Ours, Single-File TS)** | **27.7K** | **10.27M** | **1.495°** | 1.482° | 1.845° | **Reference** |
+| Gray-World | — | — | 3.530° | 3.356° | 3.805° | −2.009° [−2.301°, −1.675°] |
+| Shades-of-Gray (*p*=6) | — | — | 3.152° | 2.743° | 3.517° | −1.631° [−2.136°, −1.180°] |
+| HybridCC (*ECCV 2026*) | 0.99M | 230M | 3.200° | 2.574° | 3.047° | −1.678° [−2.002°, −1.346°] |
+| C5 (*ICCV 2021*, Pretrained) | 0.41M | — | 2.340° | 2.151° | 3.196° | −0.819° [−1.270°, −0.400°] |
+| CCMNet (*ICCV 2025*) | 0.98M | 551M | 1.967° | 1.904° | 2.532° | −0.446° [−0.721°, −0.202°] |
+| **LS-ColorNet Teacher (`ls_virtual`)** | 1.07M | ~250M | 1.553° | **1.350°** | 1.824° | +0.032° |
+| **`Pico-LS v2` (Ours, Frozen TS)** | **31.9K** | **10.66M** | **1.521°** | 1.453° | **1.676°** | **Reference** |
 
-*95% confidence intervals are computed via paired block-bootstrap (6 contiguous 24-frame blocks, 20,000 resamples; negative = `Pico-LS` is better). Every open-source baseline is outperformed with statistical significance at **35×–54× fewer FLOPs**.*
+*95% confidence intervals are computed via paired block-bootstrap (6 contiguous 24-frame blocks, 20,000 resamples; negative = `Pico-LS v2` is better). Every open-source baseline is outperformed with statistical significance at **22×–52× fewer FLOPs**.*
 
 ### 2. Speed, Model Size & Controlled Same-Data Ablation
 
@@ -73,12 +73,12 @@ End-to-end 8MP (`2448×3264`, 16 MiB) native Sony IMX135 Bayer RAW latency measu
 | HybridCC (Same Mixed Data) | 0.99M | 1.2 MiB | — | — | 2.065° | 1.871° | 2.184° |
 | CCMNet (Same Mixed Data) | 0.98M | 3.7 MiB | — | — | 1.652° | 1.688° | 2.164° |
 | LS-ColorNet Baseline (4-Dataset) | 1.05M | 4.2 MiB | — | — | 2.186° | 2.014° | 2.307° |
-| `LS-Virtual` Teacher (Full) | 1.07M | 5.6 MiB | — / 66.6 ms | 85.9 ms | 1.553° | **1.350°** | **1.824°** |
+| `LS-Virtual` Teacher (Full) | 1.07M | 5.6 MiB | — / 66.6 ms | 85.9 ms | 1.553° | **1.350°** | 1.824° |
 | `CompactFast` (Same-Cam TS) | ~6.0M | 10.3 MiB | — / 9.14 ms | 32.1 ms | 1.563° | 1.574° | — |
-| `Pico-LS` (RGB-only) | 27.7K | 0.77 MiB | 2.1 ms / 4.0 ms | 18.0 ms | 1.520° | 1.481° | 1.838° |
-| **`Pico-LS` (Full + Dual-Green)** | **27.7K** | **0.77 MiB** | **2.42 ms / 4.35 ms** | **18.7 ms** | **1.495°** | 1.482° | 1.845° |
+| `Pico-LS v2` (RGB-only) | 31.9K | 0.68 MiB | 1.6 ms / 3.5 ms | 19.0 ms | 1.522° | 1.454° | **1.630°** |
+| **`Pico-LS v2` (Full + Dual-Green)** | **31.9K** | **0.68 MiB** | **1.88 ms / 3.81 ms** | **19.7 ms** | **1.521°** | 1.453° | 1.676° |
 
-- **15.3× faster on GPU (`4.35 ms` vs `66.6 ms`) and 4.6× faster on CPU (`18.7 ms` vs `85.9 ms`)** than `LS-Virtual`, with **38.5× fewer parameters (`27.7K` vs `1.07M`)**, while beating the teacher on 144 real Field RAWs (`1.495°` vs `1.553°`) and beating same-data `CCMNet` (`−0.157°` Field, `−0.205°` Dominant, `−0.319°` All-204) and `HybridCC` (`−0.570°` Field). Full per-subset breakdowns are archived in [`results/REPORT.md`](results/REPORT.md).
+- **17.5× faster on GPU (`3.81 ms` vs `66.6 ms`, `532 FPS` tensor-in) and 4.4× faster on CPU (`19.7 ms` vs `85.9 ms`)** than `LS-Virtual`, with **33.4× fewer parameters (`31.9K` vs `1.07M`)**, while beating even the 1.07M teacher across all 204 real RAWs (`1.676°` vs `1.824°`), and beating **same-data `CCMNet-Mixed`** with statistical significance on Field (**−0.131°** `[-0.238°, -0.024°]`, 80/144 wins) and by **−0.488°** across all 204 real RAWs! Full per-subset breakdowns are archived in [`results/REPORT.md`](results/REPORT.md).
 
 ---
 
@@ -96,7 +96,7 @@ Side-by-side white-balanced renderings on hard single-dominant-color real Sony I
 
 | Model Directory | Description | Field (144) | Dominant (29) |
 | :--- | :--- | ---: | ---: |
-| [`models/pico_ls`](models/pico_ls) | **Default Ultra-Fast Single-File `Pico-LS` (`27.7K` params, `10.27M` FLOPs, `0.77 MiB` TS)** | **1.495°** | 1.482° |
+| [`models/pico_ls`](models/pico_ls) | **Default Ultra-Fast Frozen `Pico-LS v2` (`31.9K` params, `10.66M` FLOPs, `0.68 MiB` TS)** | **1.521°** | 1.453° |
 | [`models/ls_virtual`](models/ls_virtual) | Full Teacher Zero-IMX135 Virtual + Dual-Green model (`MixedLSNet`) | 1.553° | **1.350°** |
 | [`models/ls_mixed`](models/ls_mixed) | Real + Virtual Mixed `MixedLSNet` | 1.662° | 1.631° |
 | [`models/compact_fast`](models/compact_fast) | Legacy Same-Camera Single-File TorchScript Bayer model (`10.28 MiB`) | 1.563° | 1.574° |

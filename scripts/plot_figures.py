@@ -28,7 +28,7 @@ def make_benchmark_figure():
         ("C5 (Pretrained)", "C5 (ICCV'21)", "#78909c"),
         ("CCMNet (4-Dataset)", "CCMNet (ICCV'25)", "#1e88e5"),
         ("LS-Virtual (Full)", "LS-ColorNet (1.07M)", "#26a69a"),
-        ("Pico-LS (Full)", "Pico-LS (Ours, 27.7K)", "#00796b"),
+        ("Pico-LS (Full)", "Pico-LS v2 (Ours, 31.9K)", "#00796b"),
     ]
     splits = [
         ("field", "Real Field (144 RAWs)"),
