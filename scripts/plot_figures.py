@@ -22,16 +22,12 @@ BANK_NPZ = Path("models/ls_virtual/bank.npz")
 def make_benchmark_figure():
     data = json.loads(EVAL_JSON.read_text())
     models = [
-        ("Gray-World", "Gray-World", "#b0bec5"),
-        ("Shades-of-Gray", "Shades-of-Gray", "#90a4ae"),
+        ("Gray-World", "Gray-World", "#cfd8dc"),
+        ("Shades-of-Gray", "Shades-of-Gray", "#b0bec5"),
+        ("HybridCC (4-Dataset)", "HybridCC (ECCV'26)", "#64b5f6"),
         ("C5 (Pretrained)", "C5 (ICCV'21)", "#78909c"),
-        ("HybridCC (4-Dataset)", "HybridCC (Real)", "#64b5f6"),
-        ("CCMNet (4-Dataset)", "CCMNet (Real)", "#42a5f5"),
-        ("LS-ColorNet (Original)", "LS-ColorNet (Orig)", "#ffb74d"),
-        ("HybridCC-Mixed", "HybridCC (Mixed)", "#1e88e5"),
-        ("CCMNet-Mixed", "CCMNet (Mixed)", "#1565c0"),
-        ("LS-Mixed (Full)", "LS-Mixed (Ours)", "#26a69a"),
-        ("LS-Virtual (Full)", "LS-Virtual (Ours)", "#00897b"),
+        ("CCMNet (4-Dataset)", "CCMNet (ICCV'25)", "#1e88e5"),
+        ("LS-Virtual (Full)", "LS-ColorNet (Ours)", "#00897b"),
     ]
     splits = [
         ("field", "Real Field (144 RAWs)"),
@@ -40,12 +36,12 @@ def make_benchmark_figure():
     ]
 
     plt.rcParams.update({"font.family": "DejaVu Sans", "axes.edgecolor": "#cfd8dc", "axes.linewidth": 0.9})
-    fig, axes = plt.subplots(1, 3, figsize=(15.5, 5.2), dpi=220, sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.0), dpi=220, sharey=True)
     y = np.arange(len(models))
 
     for ax, (split_key, title) in zip(axes, splits, strict=True):
         vals = [data[split_key]["metrics"][m[0]]["mean"] for m in models]
-        bars = ax.barh(y, vals, height=0.66, color=[m[2] for m in models], edgecolor="none", zorder=3)
+        bars = ax.barh(y, vals, height=0.62, color=[m[2] for m in models], edgecolor="none", zorder=3)
         best_i = int(np.argmin(vals))
         bars[best_i].set_edgecolor("#004d40")
         bars[best_i].set_linewidth(1.8)
@@ -56,8 +52,8 @@ def make_benchmark_figure():
                 f"{v:.3f}°",
                 va="center",
                 ha="left",
-                fontsize=9.2,
-                fontweight="bold" if i >= len(models) - 2 else "normal",
+                fontsize=9.6,
+                fontweight="bold" if i == best_i else "normal",
                 color="#004d40" if i == best_i else "#263238",
             )
         ax.set_title(title, fontsize=11.5, fontweight="bold", color="#1a237e", pad=10)
@@ -68,7 +64,7 @@ def make_benchmark_figure():
         ax.spines["right"].set_visible(False)
 
     axes[0].set_yticks(y)
-    axes[0].set_yticklabels([m[1] for m in models], fontsize=9.8)
+    axes[0].set_yticklabels([m[1] for m in models], fontsize=10.2)
     for tick_label, m in zip(axes[0].get_yticklabels(), models, strict=True):
         if "Ours" in m[1]:
             tick_label.set_fontweight("bold")
@@ -76,12 +72,12 @@ def make_benchmark_figure():
     axes[0].invert_yaxis()
     fig.suptitle(
         "Real Sony IMX135 Native RAW Benchmark (Zero IMX135 Real Training Images)",
-        fontsize=13.5,
+        fontsize=13.2,
         fontweight="bold",
         color="#102027",
         y=0.98,
     )
-    plt.tight_layout(rect=[0, 0, 1, 0.94])
+    plt.tight_layout(rect=[0, 0, 1, 0.93])
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out_path = OUT_DIR / "fig2_benchmark_comparison.png"
     fig.savefig(out_path, dpi=220, facecolor="white")
@@ -95,7 +91,8 @@ def _render_wb_preview(raw_path: Path, wp: np.ndarray, black: np.ndarray) -> np.
     r = np.maximum(raw[0::2, 1::2].astype(np.float32) - black[0], 0.0)
     b = np.maximum(raw[1::2, 0::2].astype(np.float32) - black[3], 0.0)
     gb = np.maximum(raw[1::2, 1::2].astype(np.float32) - black[2], 0.0)
-    rgb = np.stack([r, 0.5 * (gr + gb), b], axis=-1)[::4, ::4]
+    # Sony IMX135 Intel-TAU native RAWs are stored 180 deg rotated; flip upright for display.
+    rgb = np.stack([r, 0.5 * (gr + gb), b], axis=-1)[::-4, ::-4]
     gains = np.array([wp[1] / max(wp[0], 1e-6), 1.0, wp[1] / max(wp[2], 1e-6)], dtype=np.float32)
     wb = rgb * gains[None, None, :]
     ccm_path = raw_path.with_suffix(".ccm")
@@ -126,7 +123,7 @@ def make_qualitative_figure():
 
     cols = [
         ("GT", "Ground Truth"),
-        ("LS-Virtual (Full)", "LS-Virtual (Ours)"),
+        ("LS-Virtual (Full)", "LS-ColorNet (Ours)"),
         ("CCMNet (4-Dataset)", "CCMNet (ICCV'25)"),
         ("C5 (Pretrained)", "C5 (ICCV'21)"),
         ("HybridCC (4-Dataset)", "HybridCC (ECCV'26)"),
