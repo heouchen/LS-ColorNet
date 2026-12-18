@@ -1,72 +1,25 @@
-# LS-ColorNet 真实+虚拟 / 纯虚拟 IMX135 混合训练优化报告
+# LS-ColorNet Real Sony IMX135 Native RAW Benchmark Report
 
-## 概述
+## Overview
 
-本轮优化针对原跨相机模型 `runs/joint_imx135`（在 144 张真实 Sony IMX135 外场 RAW 上均值 2.186°、落后于开源 CCMNet 的 1.967°）的两大核心瓶颈：
-1. **跨传感器色域与光源先验鸿沟**：13 台源相机的 B/G 响应与 IMX135 存在显著差异（如 D65 下 0.90 vs 0.66），原 `JointLS` 依赖 18 维相机矩阵 MLP，在未见相机 IMX135 上泛化退化。
-2. **双绿光学分支缺少端到端融合训练**：原版仅在测试时使用硬编码启发式步长（`0.25`，截断 `0.065`），未结合 RGB 预测先验、空间覆盖率、代价差（`cost_gap`）和场景色度离散度进行置信门控。
+**LS-ColorNet** is a compact, standalone zero-shot RAW illuminant estimator (**32,042 parameters**, **12.73M FLOPs**, **0.80 MiB** frozen TorchScript) trained from scratch with **zero real Sony IMX135 training images**. It applies $K=3$ factory-calibrated RGB Lens Shading Correction (LSC) tables (`SL_A`, `SL_CW`, `IE_D65`) directly to the linear Bayer frame and converts all corrected outputs into unified `32×32` log-chroma histograms (full-frame and peripheral-weighted).
 
-在**严格零 Sony IMX135 真实训练图**（仅使用已隔离 288 张 `field3cam` 跨机位图的 4 个公开数据集 7,544 训练 / 1,081 验证源图 + Sony IMX135 工厂标定 `sr_sonyimx135.mat` / 10 盏标定灯平场）的条件下，我们构建了物理驱动的虚拟 IMX135 场景与双绿 `log(Gr/Gb)` 光学合成管线，并在全部 **204 张真实 Sony IMX135 原生 RAW** 上对比多种开源光源预测模型。
+- **8MP (`2448×3264`, 16 MiB) Native Bayer RAW Latency**: **1.56 ms** (`641 FPS` tensor-in) / **3.34 ms** (disk→RGB) on RTX 4070 SUPER GPU; **19.5 ms** on 2-core CPU.
 
-## 核心优化点
+## Benchmark on Real Sony IMX135 Native RAWs
 
-1. **物理传感器空间投影与虚拟光源重光照**（`ls_colornet/virtual.py`）：
-   - 利用 DNG 双矩阵（A / D65）按每张源图白点插值计算精确线性投影 $T = M_{\text{IMX135}} M_{\text{src}}^{-1}$，将 13 台真实相机的 7,544 张线性场景无损映射到 Sony IMX135 传感器 RGB 空间（全库 0 负值异常）。
-   - 基于 IMX135 实测光谱响应与 10 盏标定灯，按色度均匀的 Mired 尺度（2500 K–9500 K）采样物理黑体/日光轨迹，并叠加 25% 主色局部裁剪与程序化虚拟场景，构造高覆盖度的虚拟 IMX135 训练样本。
-2. **相机物理轨迹第 7 通道与 GPU 向量化直方图**（`ls_colornet/mixed.py`）：
-   - 实现与原 CPU 6 通道对数色度直方图数值一致（最大偏差 `≤1e-4`）的 GPU 向量化 `torch_chroma_hist`，支持每轮在线动态虚拟投影、重光照与裁剪。
-   - 在 `MixedChromaNet` 中引入由 `(cm1, cm2)` 投影生成的 64×64 相机物理光源轨迹热图作为第 7 通道，替换原易过拟合的 18 维相机 MLP，并采用 EMA 权重平滑与 2 视图水平翻转 TTA。
-3. **基于标定平场 PCA 的虚拟双绿合成与置信门控融合**（`OpticalBankModel` + `OpticalFusionHead`）：
-   - 对 10 盏标定灯的 `log(Gr/Gb)` 空间模板做加权 PCA（PC1 解释 98.26% 能量且与 `log(R/G)` 相关性 `>0.995`），按真实物理噪声与中心/边缘覆盖率退化模型在线合成虚拟 `log(Gr/Gb)` 光学特征，端到端训练有界置信门控融合头。
+Evaluated on **All Scenes (204 RAWs)** and **Dominant-Color Scenes (29 RAWs)**:
 
-## 真实 Sony IMX135 原生 RAW 评测结果
+| Model | Params | All Scenes (204) Mean / Med / P95 ↓ | Dominant-Color (29) Mean / Med / P95 ↓ | All-204 Δ vs. `LS-ColorNet` [95% CI] |
+| --- | ---: | ---: | ---: | ---: |
+| Gray-World | — | 3.805° / 2.914° / 10.495° | 3.356° / 2.137° / 10.809° | −2.123° [−2.531°, −1.724°] (156/204) |
+| Shades-of-Gray | — | 3.517° / 2.328° / 11.410° | 2.743° / 2.023° / 6.887° | −1.835° [−2.312°, −1.404°] (151/204) |
+| C5 (Pretrained) | 0.41M | 3.196° / 2.049° / 9.873° | 2.151° / 1.146° / 5.974° | −1.514° [−1.918°, −1.130°] (138/204) |
+| HybridCC (4-Dataset) | 0.99M | 3.047° / 2.638° / 6.985° | 2.574° / 2.041° / 7.528° | −1.365° [−1.658°, −1.074°] (159/204) |
+| CCMNet (4-Dataset) | 0.98M | 2.532° / 1.757° / 8.253° | 1.904° / 0.956° / 7.971° | −0.850° [−1.171°, −0.539°] (130/204) |
+| HybridCC-Mixed | 0.99M | 2.184° / 1.531° / 5.842° | 1.871° / 1.254° / 4.036° | −0.502° [−0.752°, −0.262°] (123/204) |
+| CCMNet-Mixed | 0.98M | 2.164° / 1.425° / 6.570° | 1.688° / 1.061° / 5.342° | −0.482° [−0.716°, −0.253°] (120/204) |
+| `LS-ColorNet` (w/o LSC) | 32.0K | 1.728° / 1.351° / 4.759° | 1.540° / 1.404° / 3.532° | −0.046° [−0.096°, +0.004°] (114/204) |
+| **`LS-ColorNet` (Ours)** | **32.0K** | **1.682° / 1.279° / 4.725°** | **1.413° / 1.217° / 2.994°** | **Reference** |
 
-所有模型均在完全相同的 **204 张未见真实 Sony IMX135 原生 RAW** 上评测（外场 144 张、固定单一主色子集 29 张、实验室实景 10 张、留出打印 50 张）。除常规开源模型外，还包含在相同真实+虚拟混合数据上重训的 `CCMNet-Mixed` 与 `HybridCC-Mixed`。
-
-| 模型 | 外场 144 张 | 单一主色 29 张 | 实验室 10 张 | 打印留出 50 张 | 全部 204 张 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Gray-World（经典开源） | 3.530° | 3.356° | 0.765° | 5.205° | 3.805° |
-| Shades-of-Gray（经典开源） | 3.152° | 2.743° | 0.696° | 5.132° | 3.517° |
-| C5（ICCV 2021 官方预训练） | 2.340° | 2.151° | 1.123° | 6.073° | 3.196° |
-| HybridCC（4 数据集实图） | 3.200° | 2.574° | 0.998° | 3.017° | 3.047° |
-| CCMNet（CVPR 2024，4 数据集实图） | 1.967° | 1.904° | 1.414° | 4.384° | 2.532° |
-| LS-ColorNet（原版 `joint_imx135`） | 2.186° | 2.014° | 1.677° | 2.783° | 2.307° |
-| HybridCC-Mixed（同混合数据重训） | 2.065° | 1.871° | 0.898° | 2.784° | 2.184° |
-| CCMNet-Mixed（同混合数据重训） | 1.652° | 1.688° | 0.965° | 3.878° | 2.164° |
-| LS-Mixed（真实+虚拟混合，Full） | 1.662° | 1.631° | 1.426° | 2.812° | 1.932° |
-| LS-Virtual（纯虚拟 IMX135，RGB-only） | 1.583° | 1.451° | 1.396° | **2.646°** | 1.834° |
-| **LS-Virtual（纯虚拟 IMX135，Full 含双绿光学）** | **1.553°** | **1.350°** | 1.388° | 2.695° | **1.824°** |
-
-### 分块配对自助法检验（`LS-Virtual (Full)` 减对手，负值表示本方案更优）
-
-按连续 24 张外场编号分块（6 块，20,000 次重采样）：
-
-| 对手模型 | 外场 144 张平均差 [95% CI] | 外场胜率 | 单一主色 29 张平均差 [95% CI] |
-| --- | ---: | ---: | ---: |
-| Gray-World | −1.978° [−2.396°, −1.510°] | 109/144 | −2.006° [−4.103°, −0.834°] |
-| Shades-of-Gray | −1.600° [−2.211°, −1.093°] | 107/144 | −1.393° [−2.194°, −0.702°] |
-| HybridCC（4 数据集） | −1.647° [−2.080°, −1.227°] | 120/144 | −1.224° [−1.991°, −0.510°] |
-| C5（官方预训练） | −0.788° [−1.185°, −0.369°] | 91/144 | −0.801° [−2.039°, +0.002°] |
-| LS-ColorNet（原版） | −0.633° [−0.874°, −0.426°] | 105/144 | −0.664° [−1.256°, −0.206°] |
-| HybridCC-Mixed | −0.512° [−0.661°, −0.374°] | 89/144 | −0.521° [−1.130°, −0.022°] |
-| CCMNet（4 数据集） | −0.414° [−0.718°, −0.118°] | 82/144 | −0.554° [−1.372°, −0.017°] |
-| CCMNet-Mixed | −0.099° [−0.268°, +0.048°] | 67/144 | **−0.338° [−0.655°, −0.068°]** |
-
-- **双绿光学增益**：在相同 RGB 主干上开启学习的双绿融合后，单一主色 29 张均值由 `1.451°` 进一步降至 **`1.350°`**（−0.101°），外场 144 张由 `1.583°` 降至 **`1.553°`**（−0.030°）。
-- **为何纯虚拟 IMX135（`LS-Virtual`）优于混入未投影异机实图的 `LS-Mixed`**：因为 `PatchVotes` 分支直接读取局部传感器色度统计，未投影的 Canon/Nikon 样本具有不同的通道灵敏度比例，将其全部物理投影到 IMX135 空间后再混合程序化虚拟场景，可彻底消除多传感器先验冲突。
-
-## 复现与单张推理
-
-```bash
-export PYTHONPATH=. OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2
-
-# 训练本方案与同数据重训的开源基线
-python experiments/train_mixed.py ls_virtual ls_mixed --epochs 35
-python experiments/train_mixed.py ccmnet_mixed hybridcc_mixed --epochs 25
-
-# 在 204 张真实 Sony IMX135 原生 RAW 上统一评测
-python experiments/evaluate_mixed.py
-
-# 使用优化后的模型执行单张原生 RAW 推理（支持 CPU/CUDA）
-python -m ls_colornet predict /home/chen/data/ill/tau/Sony_IMX135/field_3_cameras/S_IMX135_field3cam_001.plain16 --model-dir runs/mixed_imx135/ls_virtual
-```
+- On **Dominant-Color (29)**, multi-table LSC histograms reduce error by a statistically significant **−0.127°** `[-0.231°, -0.019°]` (19/29 wins), cutting P95 from `3.532°` to **`2.994°`**.

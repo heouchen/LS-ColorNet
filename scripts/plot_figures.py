@@ -1,4 +1,4 @@
-"""Generate publication-grade benchmark and qualitative comparison figures for README."""
+"""Generate clean, unified benchmark and qualitative comparison figures for README & paper."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from ls_colornet.raw import RAW, read_raw
 OUT_DIR = Path("assets/figures")
 EVAL_JSON = Path("results/evaluation.json")
 PRED_CSV = Path("results/predictions.csv")
-BANK_NPZ = Path("models/ls_virtual/bank.npz")
+BANK_NPZ = Path("models/pico_ls/bank.npz")
 
 
 def make_benchmark_figure():
@@ -24,28 +24,28 @@ def make_benchmark_figure():
     models = [
         ("Gray-World", "Gray-World", "#cfd8dc"),
         ("Shades-of-Gray", "Shades-of-Gray", "#b0bec5"),
-        ("HybridCC (4-Dataset)", "HybridCC (ECCV'26)", "#64b5f6"),
-        ("C5 (Pretrained)", "C5 (ICCV'21)", "#78909c"),
-        ("CCMNet (4-Dataset)", "CCMNet (ICCV'25)", "#1e88e5"),
-        ("LS-Virtual (Full)", "LS-ColorNet (1.07M)", "#26a69a"),
-        ("Pico-LS (Full)", "Pico-LS v2 (Ours, 31.9K)", "#00796b"),
+        ("C5 (Pretrained)", "C5 (ICCV'21)", "#8c6bb1"),
+        ("HybridCC (4-Dataset)", "HybridCC (ECCV'26)", "#009e73"),
+        ("CCMNet (4-Dataset)", "CCMNet (ICCV'25)", "#5c677d"),
+        ("CCMNet-Mixed", "CCMNet-Mixed", "#8fa3bf"),
+        ("Pico-LS (Identity LSC)", "LS-ColorNet (w/o LSC)", "#0072b2"),
+        ("Pico-LS (Full)", "LS-ColorNet (Ours)", "#d55e00"),
     ]
     splits = [
-        ("field", "Real Field (144 RAWs)"),
+        ("all_real_204", "All Scenes (204 RAWs)"),
         ("dominant", "Dominant-Color (29 RAWs)"),
-        ("all_real_204", "All Real IMX135 (204 RAWs)"),
     ]
 
     plt.rcParams.update({"font.family": "DejaVu Sans", "axes.edgecolor": "#cfd8dc", "axes.linewidth": 0.9})
-    fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.0), dpi=220, sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.2), dpi=220, sharey=True)
     y = np.arange(len(models))
 
     for ax, (split_key, title) in zip(axes, splits, strict=True):
         vals = [data[split_key]["metrics"][m[0]]["mean"] for m in models]
         bars = ax.barh(y, vals, height=0.62, color=[m[2] for m in models], edgecolor="none", zorder=3)
         best_i = int(np.argmin(vals))
-        bars[best_i].set_edgecolor("#004d40")
-        bars[best_i].set_linewidth(1.8)
+        bars[best_i].set_edgecolor("#7c2d12")
+        bars[best_i].set_linewidth(1.6)
         for i, v in enumerate(vals):
             ax.text(
                 v + 0.06,
@@ -53,29 +53,29 @@ def make_benchmark_figure():
                 f"{v:.3f}°",
                 va="center",
                 ha="left",
-                fontsize=9.6,
+                fontsize=9.5,
                 fontweight="bold" if i == best_i else "normal",
-                color="#004d40" if i == best_i else "#263238",
+                color="#9a3412" if i == best_i else "#263238",
             )
-        ax.set_title(title, fontsize=11.5, fontweight="bold", color="#1a237e", pad=10)
-        ax.set_xlabel("Mean Angular Error (°) ↓", fontsize=9.8, color="#37474f")
+        ax.set_title(title, fontsize=11.5, fontweight="bold", color="#1e293b", pad=10)
+        ax.set_xlabel("Mean Angular Error (°) ↓", fontsize=9.8, color="#334155")
         ax.set_xlim(0, max(vals) * 1.24)
         ax.grid(axis="x", linestyle="--", alpha=0.45, color="#b0bec5", zorder=0)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
     axes[0].set_yticks(y)
-    axes[0].set_yticklabels([m[1] for m in models], fontsize=10.2)
+    axes[0].set_yticklabels([m[1] for m in models], fontsize=10.0)
     for tick_label, m in zip(axes[0].get_yticklabels(), models, strict=True):
-        if "Pico-LS" in m[1] or "LS-ColorNet" in m[1]:
+        if m[1] == "LS-ColorNet (Ours)":
             tick_label.set_fontweight("bold")
-            tick_label.set_color("#004d40")
+            tick_label.set_color("#9a3412")
     axes[0].invert_yaxis()
     fig.suptitle(
-        "Real Sony IMX135 Native RAW Benchmark (Zero IMX135 Real Training Images)",
-        fontsize=13.2,
+        "Real Sony IMX135 Native RAW Benchmark (Zero Real IMX135 Training Images)",
+        fontsize=12.8,
         fontweight="bold",
-        color="#102027",
+        color="#0f172a",
         y=0.98,
     )
     plt.tight_layout(rect=[0, 0, 1, 0.93])
@@ -92,7 +92,6 @@ def _render_wb_preview(raw_path: Path, wp: np.ndarray, black: np.ndarray) -> np.
     r = np.maximum(raw[0::2, 1::2].astype(np.float32) - black[0], 0.0)
     b = np.maximum(raw[1::2, 0::2].astype(np.float32) - black[3], 0.0)
     gb = np.maximum(raw[1::2, 1::2].astype(np.float32) - black[2], 0.0)
-    # Sony IMX135 Intel-TAU native RAWs are stored 180 deg rotated; flip upright for display.
     rgb = np.stack([r, 0.5 * (gr + gb), b], axis=-1)[::-4, ::-4]
     gains = np.array([wp[1] / max(wp[0], 1e-6), 1.0, wp[1] / max(wp[2], 1e-6)], dtype=np.float32)
     wb = rgb * gains[None, None, :]
@@ -111,9 +110,9 @@ def make_qualitative_figure():
 
     candidates = []
     for path, models in by_path.items():
-        if models["LS-Virtual (Full)"]["dominant"] != "1":
+        if models["Pico-LS (Full)"]["dominant"] != "1":
             continue
-        e_ours = float(models["LS-Virtual (Full)"]["deg"])
+        e_ours = float(models["Pico-LS (Full)"]["deg"])
         margin = min(
             float(models["CCMNet (4-Dataset)"]["deg"]),
             float(models["C5 (Pretrained)"]["deg"]),
@@ -124,7 +123,7 @@ def make_qualitative_figure():
 
     cols = [
         ("GT", "Ground Truth"),
-        ("LS-Virtual (Full)", "LS-ColorNet (Ours)"),
+        ("Pico-LS (Full)", "LS-ColorNet (Ours)"),
         ("CCMNet (4-Dataset)", "CCMNet (ICCV'25)"),
         ("C5 (Pretrained)", "C5 (ICCV'21)"),
         ("HybridCC (4-Dataset)", "HybridCC (ECCV'26)"),
@@ -133,7 +132,7 @@ def make_qualitative_figure():
     fig, axes = plt.subplots(len(chosen), len(cols), figsize=(15.5, 7.6), dpi=200)
     for row_i, path in enumerate(chosen):
         models = by_path[path]
-        gt_wp = np.array([float(models["LS-Virtual (Full)"]["gt_r"]), 1.0, float(models["LS-Virtual (Full)"]["gt_b"])])
+        gt_wp = np.array([float(models["Pico-LS (Full)"]["gt_r"]), 1.0, float(models["Pico-LS (Full)"]["gt_b"])])
         gt_img = _render_wb_preview(RAW / path, gt_wp, black)
         scale = max(float(np.percentile(gt_img, 98.5)), 1e-5)
 
@@ -146,7 +145,7 @@ def make_qualitative_figure():
                 img = _render_wb_preview(RAW / path, wp, black)
                 deg = float(models[key]["deg"])
                 label = f"{deg:.2f}°"
-                color = "#00695c" if key == "LS-Virtual (Full)" else "#b71c1c" if deg > 3.0 else "#37474f"
+                color = "#9a3412" if key == "Pico-LS (Full)" else "#b71c1c" if deg > 3.0 else "#37474f"
 
             ax.imshow(np.power(np.clip(img / scale, 0.0, 1.0), 1.0 / 2.2))
             ax.set_xticks([])
@@ -155,8 +154,8 @@ def make_qualitative_figure():
                 ax.set_title(
                     title,
                     fontsize=10.8,
-                    fontweight="bold" if key in ("GT", "LS-Virtual (Full)") else "normal",
-                    color="#004d40" if key == "LS-Virtual (Full)" else "#102027",
+                    fontweight="bold" if key in ("GT", "Pico-LS (Full)") else "normal",
+                    color="#9a3412" if key == "Pico-LS (Full)" else "#102027",
                     pad=8,
                 )
             ax.text(
@@ -166,22 +165,23 @@ def make_qualitative_figure():
                 transform=ax.transAxes,
                 ha="right",
                 va="bottom",
-                fontsize=9.2,
+                fontsize=9.5,
                 fontweight="bold",
                 color="white",
-                bbox=dict(boxstyle="round,pad=0.25", facecolor=color, alpha=0.86, edgecolor="none"),
+                bbox=dict(boxstyle="round,pad=0.25", facecolor=color, edgecolor="none", alpha=0.88),
             )
-            if col_i == 0:
-                ax.set_ylabel(f"Field #{Path(path).stem.split('_')[-1]}", fontsize=10, fontweight="bold", color="#263238")
+            for spine in ax.spines.values():
+                spine.set_edgecolor("#d55e00" if key == "Pico-LS (Full)" else "#cfd8dc")
+                spine.set_linewidth(2.2 if key == "Pico-LS (Full)" else 0.8)
 
     fig.suptitle(
-        "Qualitative White-Balance Comparisons on Hard Dominant-Color Real IMX135 RAWs",
-        fontsize=13.2,
+        "Qualitative White-Balance Comparisons on Hard Single-Dominant-Color Real Sony IMX135 RAWs",
+        fontsize=12.8,
         fontweight="bold",
-        color="#102027",
-        y=0.985,
+        color="#0f172a",
+        y=0.98,
     )
-    plt.tight_layout(rect=[0, 0, 1, 0.955])
+    plt.tight_layout(rect=[0, 0, 1, 0.94])
     out_path = OUT_DIR / "fig3_qualitative_real_raw.png"
     fig.savefig(out_path, dpi=200, facecolor="white")
     plt.close(fig)

@@ -158,7 +158,7 @@ def eval_original_joint_ls(rgbs, masks, aligned_list, support_list, bank, imx_cm
     if not ckpt.exists():
         return None
     encoder = SceneEncoder().cuda().eval()
-    encoder.load_state_dict(torch.load(MODELS_ROOT / "ls_virtual/encoder.pt", map_location="cuda", weights_only=True))
+    encoder.load_state_dict(torch.load(MODELS_ROOT / "baselines/encoder.pt", map_location="cuda", weights_only=True))
     state = torch.load(ckpt, map_location="cuda", weights_only=True)
     model = JointLS(*state["dimensions"]).cuda().eval()
     model.load_state_dict(state["model"])
@@ -229,7 +229,7 @@ def eval_pico_ls(entries) -> tuple[np.ndarray, np.ndarray] | None:
     runner = load_pico_model(MODELS_ROOT / "pico_ls", device="cuda")
     rgb_preds, full_preds = [], []
     for e in entries:
-        res = runner.predict_raw(RAW / e["path"])
+        res = runner.predict_raw(RAW / e["path"], include_ablation=True)
         rgb_preds.append(res["rgb_only"])
         full_preds.append(res["rgb"])
     return np.asarray(rgb_preds), np.asarray(full_preds)
@@ -240,9 +240,9 @@ def main():
     torch.set_float32_matmul_precision("high")
     RESULTS_ROOT.mkdir(parents=True, exist_ok=True)
 
-    with np.load(MODELS_ROOT / "ls_virtual/bank.npz") as f:
+    with np.load(MODELS_ROOT / "pico_ls/bank.npz") as f:
         bank = dict(f)
-    imx_cm = np.load(MODELS_ROOT / "ls_virtual/imx135_cm.npy").astype(np.float32)
+    imx_cm = np.load(MODELS_ROOT / "pico_ls/imx135_cm.npy").astype(np.float32)
 
     entries = load_real_test_sets()
     print(f"Loaded {len(entries)} real Sony IMX135 native RAWs.", flush=True)
@@ -266,16 +266,8 @@ def main():
     if (orig_ls := eval_original_joint_ls(rgbs, masks, aligned_list, support_list, bank, imx_cm)) is not None:
         preds["LS-ColorNet (Original)"] = orig_ls
 
-    if (virt_res := eval_mixed_ls(MODELS_ROOT / "ls_virtual", rgbs, masks, aligned_list, support_list, bank)) is not None:
-        preds["LS-Virtual (RGB-only)"] = virt_res[0]
-        preds["LS-Virtual (Full)"] = virt_res[1]
-
-    if (mix_res := eval_mixed_ls(MODELS_ROOT / "ls_mixed", rgbs, masks, aligned_list, support_list, bank)) is not None:
-        preds["LS-Mixed (RGB-only)"] = mix_res[0]
-        preds["LS-Mixed (Full)"] = mix_res[1]
-
     if (pico_res := eval_pico_ls(entries)) is not None:
-        preds["Pico-LS (RGB-only)"] = pico_res[0]
+        preds["Pico-LS (Identity LSC)"] = pico_res[0]
         preds["Pico-LS (Full)"] = pico_res[1]
 
     errors = {k: angle(v, truth) for k, v in preds.items()}
@@ -299,8 +291,7 @@ def main():
         if split_name in ("field", "dominant"):
             groups = [(serial(p) - 1) // 24 for p, m in zip(paths, mask, strict=True) if m]
             for primary_key, field_key in [
-                ("LS-Virtual (Full)", "paired_vs_ls_virtual_full"),
-                ("LS-Mixed (Full)", "paired_vs_ls_mixed_full"),
+                ("Pico-LS (Full)", "paired_vs_pico_ls_full"),
             ]:
                 if primary_key in errors:
                     entry_out[field_key] = {

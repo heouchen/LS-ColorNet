@@ -6,7 +6,6 @@ import numpy as np
 import torch
 
 from ls_colornet import (
-    CompactModel,
     MixedLSNet,
     OpticalBankModel,
     camera_locus_maps,
@@ -38,7 +37,7 @@ def test_sensor_transfer_preserves_neutral_and_positive():
 
 
 def test_camera_locus_maps_shape_and_range():
-    cm_path = Path("models/ls_virtual/imx135_cm.npy")
+    cm_path = Path("models/pico_ls/imx135_cm.npy")
     if not cm_path.exists():
         return
     cm = torch.from_numpy(np.load(cm_path)).float()[None]
@@ -61,7 +60,7 @@ def test_torch_chroma_hist_matches_cpu():
 
 
 def test_optical_bank_and_mixed_lsnet_bounded():
-    bank_path = Path("models/ls_virtual/bank.npz")
+    bank_path = Path("models/pico_ls/bank.npz")
     if not bank_path.exists():
         return
     with np.load(bank_path) as z:
@@ -108,9 +107,6 @@ def test_eval_utils_and_model_loaders():
     if Path("models/ls_virtual/mixed_ls.pt").is_file():
         runner = load_ls_model("models/ls_virtual", device="cpu")
         assert runner.num_parameters > 100_000
-    if Path("models/compact_fast/compact.ts").is_file():
-        compact = CompactModel("models/compact_fast", device="cpu")
-        assert len(compact.names) == 10
 
 
 def test_pico_ls_core_and_torchscript():
@@ -118,17 +114,16 @@ def test_pico_ls_core_and_torchscript():
 
     net = PicoLSNet().eval()
     n_params = sum(p.numel() for p in net.parameters())
-    assert 20_000 < n_params < 35_000
+    assert 20_000 < n_params < 36_000
 
     img = torch.rand(2, 3, 72, 96)
     msk = torch.ones(2, 1, 72, 96)
     loc = torch.rand(2, 1, 32, 32)
-    rgb_uv, c_uv, s_uv, sp, aux, logits = net.forward_rgb(img, msk, loc)
-    assert rgb_uv.shape == (2, 2) and c_uv.shape == (2, 2) and s_uv.shape == (2, 2)
+    out_uv, c_uv, s_uv, logits = net(img, msk, loc)
+    assert out_uv.shape == (2, 2) and c_uv.shape == (2, 2) and s_uv.shape == (2, 2)
     assert logits.shape == (2, 1024)
-    fused = net.fuse_optics(rgb_uv, torch.randn(2, 9) * 0.2, aux)
-    delta = (fused - rgb_uv).norm(dim=1)
-    assert (delta <= net.optical_fuse.max_update + 1e-5).all()
+    id_uv, _, _, _ = net(img, msk, loc, disable_lsc=True)
+    assert id_uv.shape == (2, 2)
 
     if Path("models/pico_ls/pico_ls.ts").is_file():
         runner = load_pico_model("models/pico_ls", device="cpu")

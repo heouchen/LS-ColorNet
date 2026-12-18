@@ -43,7 +43,7 @@ from colornet.training.batches import prepare_inputs  # noqa: E402
 
 CACHE = Path("artifacts/joint")
 MODELS_ROOT = Path("models")
-CALIB_REF = MODELS_ROOT / "ls_virtual"
+CALIB_REF = MODELS_ROOT / "pico_ls"
 MANIFEST_CSV = MODELS_ROOT / "baselines/manifest.csv"
 EPOCHS = 35
 BATCH = 32
